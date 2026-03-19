@@ -1,0 +1,31 @@
+{
+  "name": "guitar-practice-logger",
+  "version": "1.0.0",
+  "description": "Simple guitar practice session tracker with progress visualization",
+  "main": "index.html",
+  "scripts": {
+    "dev": "python3 -m http.server 3000",
+    "serve": "python3 -m http.server 8080"
+  },
+  "keywords": [
+    "guitar",
+    "practice",
+    "tracking",
+    "music",
+    "progress",
+    "session-logger"
+  ],
+  "author": "Foundry AI",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ydp-chris/foundry-builds"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "browserslist": [
+    "> 1%",
+    "last 2 versions",
+    "not dead"
+  ]
+}

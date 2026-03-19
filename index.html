@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guitar Practice Logger</title>
+    <meta name="description" content="Simple guitar practice session tracker with progress visualization">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --guitar-brown: #8B4513;
+            --guitar-amber: #D2691E;
+            --string-gold: #FFD700;
+            --warm-cream: #FFF8DC;
+            --dark-brown: #3C1810;
+            --forest-green: #228B22;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--warm-cream) 0%, #FFF5E6 100%);
+            color: var(--dark-brown);
+        }
+
+        .guitar-primary {
+            background-color: var(--guitar-brown);
+        }
+
+        .guitar-text {
+            color: var(--dark-brown);
+        }
+
+        .guitar-accent {
+            color: var(--string-gold);
+        }
+
+        .guitar-border {
+            border-color: var(--guitar-amber);
+        }
+
+        .streak-glow {
+            background: linear-gradient(45deg, var(--forest-green), #32CD32);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+
+        .technique-checkbox:checked + label {
+            background-color: var(--guitar-amber);
+            color: white;
+        }
+
+        .session-card {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(139, 69, 19, 0.2);
+        }
+
+        .nav-tab {
+            transition: all 0.3s ease;
+        }
+
+        .nav-tab.active {
+            background-color: var(--guitar-brown);
+            color: white;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-track {
+            background: #D2691E;
+            height: 6px;
+            border-radius: 3px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--guitar-brown);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-track {
+            background: #D2691E;
+            height: 6px;
+            border-radius: 3px;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: var(--guitar-brown);
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-md">
+        <!-- Header -->
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold guitar-text mb-2">🎸 Guitar Practice Logger</h1>
+            <div id="streak-display" class="inline-block px-4 py-2 rounded-full streak-glow text-white font-semibold">
+                🔥 <span id="streak-count">0</span> day streak
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="flex mb-6 bg-white rounded-lg p-1 shadow-sm">
+            <button class="nav-tab flex-1 py-2 px-3 rounded-md text-center font-medium active" data-tab="dashboard">
+                Dashboard
+            </button>
+            <button class="nav-tab flex-1 py-2 px-3 rounded-md text-center font-medium" data-tab="log">
+                Log Session
+            </button>
+            <button class="nav-tab flex-1 py-2 px-3 rounded-md text-center font-medium" data-tab="history">
+                History
+            </button>
+            <button class="nav-tab flex-1 py-2 px-3 rounded-md text-center font-medium" data-tab="progress">
+                Progress
+            </button>
+        </nav>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboard-tab" class="tab-content">
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="session-card rounded-lg p-4 text-center">
+                    <div class="text-2xl font-bold guitar-text" id="total-sessions">0</div>
+                    <div class="text-sm text-gray-600">Sessions This Month</div>
+                </div>
+                <div class="session-card rounded-lg p-4 text-center">
+                    <div class="text-2xl font-bold guitar-text" id="avg-duration">0</div>
+                    <div class="text-sm text-gray-600">Avg Minutes</div>
+                </div>
+            </div>
+
+            <button id="quick-log-btn" class="w-full guitar-primary text-white py-4 rounded-lg font-semibold text-lg mb-6">
+                ➕ Log New Session
+            </button>
+
+            <div class="session-card rounded-lg p-4">
+                <h3 class="font-semibold mb-3 guitar-text">Recent Sessions</h3>
+                <div id="recent-sessions" class="space-y-2">
+                    <!-- Recent sessions will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Session Tab -->
+        <div id="log-tab" class="tab-content hidden">
+            <form id="session-form" class="session-card rounded-lg p-6">
+                <h2 class="text-xl font-semibold mb-4 guitar-text">Log Practice Session</h2>
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-2">Duration: <span id="duration-display">30</span> minutes</label>
+                    <input type="range" id="duration-slider" min="15" max="180" value="30" class="w-full">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>15 min</span>
+                        <span>180 min</span>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label class="block text-sm font-medium mb-3">Techniques Practiced:</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="technique-item">
+                            <input type="checkbox" id="chords" value="Chords" class="technique-checkbox hidden">
+                            <label for="chords" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Chords
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="scales" value="Scales" class="technique-checkbox hidden">
+                            <label for="scales" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Scales
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="strumming" value="Strumming Patterns" class="technique-checkbox hidden">
+                            <label for="strumming" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Strumming
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="fingerpicking" value="Fingerpicking" class="technique-checkbox hidden">
+                            <label for="fingerpicking" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Fingerpicking
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="barre" value="Barre Chords" class="technique-checkbox hidden">
+                            <label for="barre" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Barre Chords
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="lead" value="Lead Guitar" class="technique-checkbox hidden">
+                            <label for="lead" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Lead Guitar
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="rhythm" value="Rhythm Guitar" class="technique-checkbox hidden">
+                            <label for="rhythm" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Rhythm Guitar
+                            </label>
+                        </div>
+                        <div class="technique-item">
+                            <input type="checkbox" id="songs" value="Song Learning" class="technique-checkbox hidden">
+                            <label for="songs" class="block p-3 rounded-md border border-gray-300 text-center cursor-pointer hover:bg-gray-50 transition-colors">
+                                Song Learning
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label for="notes" class="block text-sm font-medium mb-2">Notes (optional):</label>
+                    <textarea id="notes" rows="3" maxlength="500" class="w-full p-3 border border-gray-300 rounded-md resize-none" placeholder="What did you work on today?"></textarea>
+                    <div class="text-xs text-gray-500 mt-1"><span id="notes-count">0</span>/500 characters</div>
+                </div>
+
+                <button type="submit" class="w-full guitar-primary text-white py-3 rounded-md font-semibold hover:opacity-90 transition-opacity">
+                    Save Session
+                </button>
+            </form>
+        </div>
+
+        <!-- History Tab -->
+        <div id="history-tab" class="tab-content hidden">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-semibold guitar-text">Practice History</h2>
+                <div class="flex gap-2">
+                    <button id="export-btn" class="text-sm px-3 py-1 border border-gray-300 rounded-md">Export</button>
+                    <button id="clear-data-btn" class="text-sm px-3 py-1 bg-red-500 text-white rounded-md">Clear All</button>
+                </div>
+            </div>
+
+            <div id="session-history" class="space-y-3">
+                <!-- Session history will be populated here -->
+            </div>
+        </div>
+
+        <!-- Progress Tab -->
+        <div id="progress-tab" class="tab-content hidden">
+            <h2 class="text-xl font-semibold mb-4 guitar-text">Progress Charts</h2>
+
+            <div class="session-card rounded-lg p-4 mb-6">
+                <h3 class="font-medium mb-3">30-Day Practice Frequency</h3>
+                <canvas id="frequency-chart" width="400" height="200"></canvas>
+            </div>
+
+            <div class="session-card rounded-lg p-4">
+                <h3 class="font-medium mb-3">Technique Distribution</h3>
+                <canvas id="technique-chart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Success Modal -->
+    <div id="success-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-lg max-w-sm mx-4">
+            <div class="text-center">
+                <div class="text-4xl mb-4">🎉</div>
+                <h3 class="text-lg font-semibold mb-2">Session Logged!</h3>
+                <p class="text-gray-600 mb-4">Great work on your practice today!</p>
+                <button id="modal-close" class="guitar-primary text-white px-6 py-2 rounded-md">Continue</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Session Storage Manager
+        class SessionStorage {
+            constructor() {
+                this.STORAGE_KEY = 'guitarPracticeSessions';
+                this.sessions = this.loadSessions();
+            }
+
+            loadSessions() {
+                try {
+                    const stored = localStorage.getItem(this.STORAGE_KEY);
+                    const sessions = stored ? JSON.parse(stored) : [];
+                    // Keep only last 365 days for performance
+                    const oneYearAgo = Date.now() - (365 * 24 * 60 * 60 * 1000);
+                    return sessions.filter(session => session.date > oneYearAgo);
+                } catch (error) {
+                    console.error('Error loading sessions:', error);
+                    return [];
+                }
+            }
+
+            saveSessions() {
+                try {
+                    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.sessions));
+                    return true;
+                } catch (error) {
+                    console.error('Error saving sessions:', error);
+                    alert('Unable to save session. Storage may be full.');
+                    return false;
+                }
+            }
+
+            addSession(duration, techniques, notes) {
+                const session = {
+                    id: Date.now(),
+                    date: Date.now(),
+                    duration: parseInt(duration),
+                    techniques: techniques,
+                    notes: notes.trim(),
+                    dateString: new Date().toLocaleDateString()
+                };
+
+                this.sessions.unshift(session); // Add to beginning
+                return this.saveSessions() ? session : null;
+            }
+
+            deleteSession(id) {
+                this.sessions = this.sessions.filter(session => session.id !== id);
+                return this.saveSessions();
+            }
+
+            clearAllSessions() {
+                this.sessions = [];
+                return this.saveSessions();
+            }
+
+            exportSessions() {
+                const data = {
+                    exportDate: new Date().toISOString(),
+                    sessions: this.sessions
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `guitar-practice-sessions-${new Date().toISOString().split('T')[0]}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+
+            getCurrentStreak() {
+                if (this.sessions.length === 0) return 0;
+
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+
+                let streak = 0;
+                let checkDate = new Date(today);
+
+                // Check if practiced today
+                const todaySessions = this.sessions.filter(session => {
+                    const sessionDate = new Date(session.date);
+                    sessionDate.setHours(0, 0, 0, 0);
+                    return sessionDate.getTime() === today.getTime();
+                });
+
+                if (todaySessions.length === 0) {
+                    // If no practice today, check yesterday
+                    checkDate.setDate(checkDate.getDate() - 1);
+                }
+
+                while (true) {
+                    const dayStart = new Date(checkDate);
+                    dayStart.setHours(0, 0, 0, 0);
+                    const dayEnd = new Date(checkDate);
+                    dayEnd.setHours(23, 59, 59, 999);
+
+                    const dayHasSessions = this.sessions.some(session =>
+                        session.date >= dayStart.getTime() && session.date <= dayEnd.getTime()
+                    );
+
+                    if (dayHasSessions) {
+                        streak++;
+                        checkDate.setDate(checkDate.getDate() - 1);
+                    } else {
+                        break;
+                    }
+                }
+
+                return streak;
+            }
+
+            getMonthlyStats() {
+                const now = new Date();
+                const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+                const monthlySessions = this.sessions.filter(session =>
+                    session.date >= monthStart.getTime() && session.date <= monthEnd.getTime()
+                );
+
+                const totalSessions = monthlySessions.length;
+                const totalMinutes = monthlySessions.reduce((sum, session) => sum + session.duration, 0);
+                const avgDuration = totalSessions > 0 ? Math.round(totalMinutes / totalSessions) : 0;
+
+                return { totalSessions, avgDuration };
+            }
+        }
+
+        // Chart Manager
+        class ChartManager {
+            constructor(sessionStorage) {
+                this.sessionStorage = sessionStorage;
+                this.frequencyChart = null;
+                this.techniqueChart = null;
+            }
+
+            createFrequencyChart() {
+                const ctx = document.getElementById('frequency-chart').getContext('2d');
+
+                if (this.frequencyChart) {
+                    this.frequencyChart.destroy();
+                }
+
+                // Get last 30 days data
+                const days = [];
+                const sessionCounts = [];
+                const now = new Date();
+
+                for (let i = 29; i >= 0; i--) {
+                    const date = new Date(now);
+                    date.setDate(date.getDate() - i);
+                    date.setHours(0, 0, 0, 0);
+
+                    const nextDate = new Date(date);
+                    nextDate.setDate(nextDate.getDate() + 1);
+
+                    const dayCount = this.sessionStorage.sessions.filter(session =>
+                        session.date >= date.getTime() && session.date < nextDate.getTime()
+                    ).length;
+
+                    days.push(date.getDate());
+                    sessionCounts.push(dayCount);
+                }
+
+                this.frequencyChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: days,
+                        datasets: [{
+                            label: 'Sessions',
+                            data: sessionCounts,
+                            backgroundColor: '#D2691E',
+                            borderColor: '#8B4513',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true,
+                                ticks: {
+                                    stepSize: 1
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            createTechniqueChart() {
+                const ctx = document.getElementById('technique-chart').getContext('2d');
+
+                if (this.techniqueChart) {
+                    this.techniqueChart.destroy();
+                }
+
+                // Count technique occurrences
+                const techniqueCount = {};
+                this.sessionStorage.sessions.forEach(session => {
+                    session.techniques.forEach(technique => {
+                        techniqueCount[technique] = (techniqueCount[technique] || 0) + 1;
+                    });
+                });
+
+                const labels = Object.keys(techniqueCount);
+                const data = Object.values(techniqueCount);
+
+                if (labels.length === 0) {
+                    // Show empty state
+                    ctx.font = '16px Arial';
+                    ctx.fillStyle = '#666';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('Log some sessions to see technique distribution', ctx.canvas.width / 2, ctx.canvas.height / 2);
+                    return;
+                }
+
+                this.techniqueChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: [
+                                '#8B4513', '#D2691E', '#FFD700', '#228B22',
+                                '#FF6347', '#4682B4', '#9370DB', '#20B2AA'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    boxWidth: 12,
+                                    padding: 10
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // UI Manager
+        class UIManager {
+            constructor(sessionStorage, chartManager) {
+                this.sessionStorage = sessionStorage;
+                this.chartManager = chartManager;
+                this.currentTab = 'dashboard';
+                this.init();
+            }
+
+            init() {
+                this.setupEventListeners();
+                this.updateUI();
+            }
+
+            setupEventListeners() {
+                // Tab navigation
+                document.querySelectorAll('.nav-tab').forEach(tab => {
+                    tab.addEventListener('click', (e) => {
+                        this.switchTab(e.target.dataset.tab);
+                    });
+                });
+
+                // Duration slider
+                const slider = document.getElementById('duration-slider');
+                const display = document.getElementById('duration-display');
+                slider.addEventListener('input', (e) => {
+                    display.textContent = e.target.value;
+                });
+
+                // Notes counter
+                const notes = document.getElementById('notes');
+                const counter = document.getElementById('notes-count');
+                notes.addEventListener('input', (e) => {
+                    counter.textContent = e.target.value.length;
+                });
+
+                // Session form
+                document.getElementById('session-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleSessionSubmit();
+                });
+
+                // Quick log button
+                document.getElementById('quick-log-btn').addEventListener('click', () => {
+                    this.switchTab('log');
+                });
+
+                // Export button
+                document.getElementById('export-btn').addEventListener('click', () => {
+                    this.sessionStorage.exportSessions();
+                });
+
+                // Clear data button
+                document.getElementById('clear-data-btn').addEventListener('click', () => {
+                    this.handleClearData();
+                });
+
+                // Modal close
+                document.getElementById('modal-close').addEventListener('click', () => {
+                    this.hideSuccessModal();
+                });
+            }
+
+            switchTab(tabName) {
+                // Update nav
+                document.querySelectorAll('.nav-tab').forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+
+                // Update content
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                document.getElementById(`${tabName}-tab`).classList.remove('hidden');
+
+                this.currentTab = tabName;
+
+                // Load tab-specific content
+                if (tabName === 'progress') {
+                    setTimeout(() => {
+                        this.chartManager.createFrequencyChart();
+                        this.chartManager.createTechniqueChart();
+                    }, 100);
+                } else if (tabName === 'history') {
+                    this.updateHistoryTab();
+                }
+            }
+
+            handleSessionSubmit() {
+                const duration = document.getElementById('duration-slider').value;
+                const techniques = Array.from(document.querySelectorAll('.technique-checkbox:checked')).map(cb => cb.value);
+                const notes = document.getElementById('notes').value;
+
+                if (techniques.length === 0) {
+                    alert('Please select at least one technique you practiced.');
+                    return;
+                }
+
+                const session = this.sessionStorage.addSession(duration, techniques, notes);
+                if (session) {
+                    this.resetForm();
+                    this.showSuccessModal();
+                    this.updateUI();
+                }
+            }
+
+            resetForm() {
+                document.getElementById('session-form').reset();
+                document.getElementById('duration-display').textContent = '30';
+                document.getElementById('notes-count').textContent = '0';
+
+                // Reset technique checkboxes visual state
+                document.querySelectorAll('.technique-checkbox').forEach(cb => {
+                    cb.checked = false;
+                });
+            }
+
+            showSuccessModal() {
+                document.getElementById('success-modal').classList.remove('hidden');
+            }
+
+            hideSuccessModal() {
+                document.getElementById('success-modal').classList.add('hidden');
+                this.switchTab('dashboard');
+            }
+
+            handleClearData() {
+                if (confirm('Are you sure you want to delete ALL practice sessions? This cannot be undone.')) {
+                    this.sessionStorage.clearAllSessions();
+                    this.updateUI();
+                    alert('All data has been cleared.');
+                }
+            }
+
+            updateUI() {
+                this.updateStreak();
+                this.updateDashboard();
+                this.updateRecentSessions();
+            }
+
+            updateStreak() {
+                const streak = this.sessionStorage.getCurrentStreak();
+                document.getElementById('streak-count').textContent = streak;
+
+                // Update streak visibility
+                const streakDisplay = document.getElementById('streak-display');
+                if (streak === 0) {
+                    streakDisplay.style.display = 'none';
+                } else {
+                    streakDisplay.style.display = 'inline-block';
+                }
+            }
+
+            updateDashboard() {
+                const { totalSessions, avgDuration } = this.sessionStorage.getMonthlyStats();
+                document.getElementById('total-sessions').textContent = totalSessions;
+                document.getElementById('avg-duration').textContent = avgDuration;
+            }
+
+            updateRecentSessions() {
+                const container = document.getElementById('recent-sessions');
+                const recent = this.sessionStorage.sessions.slice(0, 5);
+
+                if (recent.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 text-sm">No sessions logged yet. Start practicing!</p>';
+                    return;
+                }
+
+                container.innerHTML = recent.map(session => `
+                    <div class="border-l-4 border-amber-500 pl-3 py-2">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="font-medium">${session.duration} min • ${session.dateString}</div>
+                                <div class="text-sm text-gray-600">${session.techniques.join(', ')}</div>
+                                ${session.notes ? `<div class="text-xs text-gray-500 mt-1">${session.notes}</div>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            updateHistoryTab() {
+                const container = document.getElementById('session-history');
+
+                if (this.sessionStorage.sessions.length === 0) {
+                    container.innerHTML = '<p class="text-gray-500 text-center py-8">No sessions logged yet.</p>';
+                    return;
+                }
+
+                container.innerHTML = this.sessionStorage.sessions.map(session => `
+                    <div class="session-card rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <div class="font-semibold">${session.duration} minutes</div>
+                                <div class="text-sm text-gray-600">${session.dateString}</div>
+                            </div>
+                            <button onclick="ui.deleteSession(${session.id})" class="text-red-500 text-sm hover:underline">Delete</button>
+                        </div>
+                        <div class="text-sm mb-2">
+                            <strong>Techniques:</strong> ${session.techniques.join(', ')}
+                        </div>
+                        ${session.notes ? `<div class="text-sm text-gray-600">${session.notes}</div>` : ''}
+                    </div>
+                `).join('');
+            }
+
+            deleteSession(id) {
+                if (confirm('Delete this session?')) {
+                    this.sessionStorage.deleteSession(id);
+                    this.updateUI();
+                    this.updateHistoryTab();
+                }
+            }
+        }
+
+        // Initialize application
+        let storage, chartManager, ui;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            storage = new SessionStorage();
+            chartManager = new ChartManager(storage);
+            ui = new UIManager(storage, chartManager);
+
+            // Make ui globally available for onclick handlers
+            window.ui = ui;
+        });
+    </script>
+</body>
+</html>
